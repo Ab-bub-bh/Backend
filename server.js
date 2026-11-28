@@ -70,9 +70,9 @@ const voiceSchema = new mongoose.Schema({
 
 const VoiceModel = mongoose.model("VoiceHistory", voiceSchema);
 
-// Groq chat logs in a separate collection
+// Nexa chat logs in a separate collection
 
-const groqLogSchema = new mongoose.Schema({
+const nexaLogSchema = new mongoose.Schema({
 
     userMessage: { type: String, required: true },
 
@@ -86,7 +86,7 @@ const groqLogSchema = new mongoose.Schema({
 
 });
 
-const GroqLog = mongoose.model("GroqLog", groqLogSchema);
+const NexaLog = mongoose.model("Nexa", nexaLogSchema);
 
 const imageSchema = new mongoose.Schema({
 
@@ -934,10 +934,10 @@ FINAL OUTPUT:
     res.json({ message: finalText });
 
     // =========================================
-    // 8. SAVE EXISTING GROQ LOG
+    // 8. SAVE EXISTING NEXA LOG
     // =========================================
 
-    GroqLog.create({
+    NexaLog.create({
 
       userMessage: message,
 
@@ -947,7 +947,7 @@ FINAL OUTPUT:
 
       tokensUsed: data.usage?.total_tokens || 0
 
-    }).catch(err => console.error("GroqLog save failed:", err));
+    }).catch(err => console.error("Nexa save failed:", err));
 
   } catch (error) {
 
