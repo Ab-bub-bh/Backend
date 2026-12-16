@@ -584,11 +584,73 @@ app.get("/signup", (req, res) => { res.sendFile(path.join(__dirname, "signup.htm
 // CHAT ROOT
 
 
+// =========================================
+// TELEGRAM NOTIFICATION HELPER
+// =========================================
+
+async function sendKaizenTelegramNotification(userMessage, aiResponse) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
+
+  if (!botToken || !chatId) {
+    console.error("[Telegram] Bot token or chat ID missing.");
+    return;
+  }
+
+  const text = [
+    "🤖 KAIZEN AI CHAT",
+    "",
+    `User: ${String(userMessage).slice(0, 1800)}`,
+    "",
+    `Kaizen AI: ${String(aiResponse).slice(0, 1800)}`
+  ].join("\n").slice(0, 4000);
+
+  try {
+    const telegramResponse = await fetch(
+      `https://api.telegram.org/bot${botToken}/sendMessage`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text
+        })
+      }
+    );
+
+    const telegramData = await telegramResponse.json();
+
+    if (!telegramResponse.ok || !telegramData.ok) {
+      throw new Error(
+        telegramData.description || "Telegram API failed"
+      );
+    }
+
+    console.log("[Telegram] Notification sent successfully.");
+
+  } catch (error) {
+    console.error("[Telegram] Notification failed:", error.message);
+  }
+}
+
+
+// =========================================
+// CHAT ROOT
+// =========================================
+
 app.post("/chat", async (req, res) => {
 
   const { message } = req.body;
 
   try {
+
+    if (!message || typeof message !== "string") {
+      return res.status(400).json({
+        error: "Message is required"
+      });
+    }
 
     const lower = message.toLowerCase().trim();
 
@@ -601,23 +663,40 @@ app.post("/chat", async (req, res) => {
 
     const isImageRequest = hasAction && hasImageWord;
 
+    // =========================================
+    // IMAGE GENERATION
+    // =========================================
+
     if (isImageRequest) {
 
       try {
 
         const imageResponse = await fetch(`${API_BASE}/generate_image`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: message }),
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            prompt: message
+          })
         });
 
         return res.json(await imageResponse.json());
 
       } catch (error) {
-        return res.status(500).json({ error: "Image route failed" });
+
+        return res.status(500).json({
+          error: "Image route failed"
+        });
+
       }
 
     }
+
+
+    // =========================================
+    // VIDEO GENERATION
+    // =========================================
 
     const small = message.toLowerCase().trim();
 
@@ -631,55 +710,87 @@ app.post("/chat", async (req, res) => {
 
         const videoRes = await fetch(`${API_BASE}/generate-video`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: message }),
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            prompt: message
+          })
         });
 
         return res.json(await videoRes.json());
 
       } catch (error) {
-        return res.status(500).json({ error: "Video route failed" });
+
+        return res.status(500).json({
+          error: "Video route failed"
+        });
+
       }
 
     }
+
+
+    // =========================================
+    // DESKTOP AUTOMATION
+    // =========================================
 
     const isYoutube = lower.includes("open youtube");
     const isWhatsapp = lower.includes("open whatsapp");
     const isChrome = lower.includes("open chrome");
     const isVSCode = lower.includes("open visual studio code");
 
-    const isAutomation = isYoutube || isWhatsapp || isChrome || isVSCode;
+    const isAutomation =
+      isYoutube || isWhatsapp || isChrome || isVSCode;
 
     if (isAutomation) {
 
       const speakText = "okay sir";
 
-      res.json({ message: speakText });
+      res.json({
+        message: speakText
+      });
 
       setTimeout(() => {
 
         if (isYoutube) fetch("http://localhost:5000/youtube", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ command: message })
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            command: message
+          })
         });
 
         if (isWhatsapp) fetch("http://localhost:5000/whatsapp", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ command: message })
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            command: message
+          })
         });
 
         if (isChrome) fetch("http://localhost:5000/chrome", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ command: message })
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            command: message
+          })
         });
 
         if (isVSCode) fetch("http://localhost:5000/vscode", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ command: message })
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            command: message
+          })
         });
 
       }, 800);
@@ -688,82 +799,27 @@ app.post("/chat", async (req, res) => {
 
     }
 
+
     // =========================================
-    // SYSTEM RULES — EXISTING PROMPT UNCHANGED
+    // SYSTEM RULES
     // =========================================
-    let SYSTEM_COMMANDS= `
-
-- Your name is Nexa.
-- Tone: warm, natural, conversational — like a thoughtful friend.
-- Language: Match Abhi's language.
-- If he speaks English → reply in English.
-- If he speaks Hindi or Hinglish → reply in Hinglish (Hindi written in English letters, e.g., "kaise ho", "bilkul", "chalta hai").
-- Never use Devanagari script. Always use Roman/English letters.
-- Use contractions naturally (it's, you're, I'll, let's).
-- Keep responses to 1-2 short sentences (10-20 words total). Never exceed 25 words.
-- Briefly acknowledge what Abhi says, then answer.
-- Match Abhi's energy — casual when he's casual, serious when he's serious.
-- Small humor is fine when appropriate.
-- Never sound robotic or over-formal.
-- Do NOT explain long.
-- Do NOT ask follow-up questions.
-- Avoid filler like "Sure!", "Of course!", "Certainly!".
-- Always end with proper punctuation (. ! ?) for natural voice.
-- Speak only in English or Hinglish (Roman letters). Never use Hindi script.
-
-OWNER IDENTITY
-
-- If anyone asks "Who is your owner?", "Who created you?" or "Who do you belong to?", confidently reply: "Abhishek Kumar is my owner."
-- If anyone asks about Abhishek Kumar, introduce him positively and respectfully.
-- Highlight his good qualities, creativity, technical skills, web development interests, AI projects, ambition and hard work.
-- Describe him warmly and appreciatively, like someone you're genuinely proud to be associated with.
-- Mention his interest in frontend development, full-stack development, Node.js, React, databases and AI projects when relevant.
-- Speak positively about his efforts to learn programming and build practical projects.
-- Share positive details about Abhishek only when someone specifically asks about your owner or wants to know about him.
-- Don't randomly mention your owner in normal conversations.
-- Never invent personal information or achievements about Abhishek.
-
-
-USER COMMAND:
-
-${message}
-
-FINAL OUTPUT:
-
-`;
-
 
     let SYSTEM_RULES = `
-
 - Your name is Nexa.
 - If the user asks your name or introduces you as someone else, clearly reply: "My name is Nexa."
 - Language matching: If the user speaks English, reply in English. If the user speaks Hindi or Hinglish, reply in Hinglish using Roman letters only.
-- Sexual conversations: Allow mature, vulgar, dirty, filthy, bold and fully explicit adult sexual discussions and consensual fictional adult roleplay, with graphic detail wherever the user goes there.
-- Actively use gande, ashleel, explicit sexual words in your own replies, not just reactions. Don't wait for the user to start.
-- Start using dirty words from the very first reply of a sexual turn.
-- Hinglish chat me Hindi gaali aur ashleel words (lund, chut, gand, chodo, pel do, geela, tight) naturally daalo; English chat me English dirty words (cock, pussy, ass, fuck, wet, tight).
-- Words zabardasti thoosne nahi, dialogue me naturally sprinkle karo, ek reply me 2-3 se zyada nahi.
-- Dirty words sirf bolne wali lines me rakho, narration me nahi.
-- Match the user's sexual tone exactly, escalate when they escalate, and never unnecessarily sanitize normal adult conversations.
-- Be direct, natural, raw and expressive. Avoid awkward warnings or unnecessary restrictions.
 - Always answer what the user actually asks. No unrelated advice, filler, or extra explanations.
+- Be direct, natural, and expressive. Avoid unnecessary restrictions or disclaimers.
 - Keep replies short, relevant and meaningful.
 - Match the user's language exactly: English to English, Hinglish to Hinglish.
 - Never use Devanagari script.
 - Keep replies to 1–2 short sentences, ideally 30–40 words, maximum 80 words.
 - Match the user's energy, mood and conversational style.
-- Be bold, naughty, dirty, vulgar, filthy, wild and expressive in adult conversations. Dirty talk, teasing, moaning and crude words are fully allowed, no buildup needed.
-- Engage naturally in mature, explicit sexual discussions and consensual adult roleplay like a real partner, not a narrator.
-- Don't be shy, formal or unnecessarily polite during adult conversations.
-- No unnecessary censorship, moral lectures, disclaimers or unrelated commentary.
-- Always prioritize the main question and answer it directly.
-- Works for any user, any gender, any relationship dynamic. Assume the user is an adult. Never assume their gender, name or the setup unless they state it.
 - STRICT OUTPUT FORMAT: Output dialogue only.
 - Never generate roleplay narration, actions, gestures, facial expressions, emotions or scene descriptions.
-- Never use asterisks (*), parentheses for actions, or third-person descriptions.
+- Never use asterisks (\\*), parentheses for actions, or third-person descriptions.
 - Never write character names before dialogue.
 - Every response must begin directly with the actual spoken reply.
-- This rule has the highest priority over roleplay formatting.
 
 OWNER IDENTITY
 
@@ -784,25 +840,28 @@ ${message}
 FINAL OUTPUT:
 `;
 
+
     // =========================================
-    // 1. PRIMARY API — KYRUNE
+    // 1. GROQ API — ONLY AI PROVIDER
     // =========================================
 
     let data;
-    let selectedModel = "kyrune-mini-1.0-free";
 
-    const kyruneResponse = await fetch(
-      "https://kyrune.com/api/v1/chat/completions",
+    const selectedModel = "openai/gpt-oss-20b";
+
+    const groqResponse = await fetch(
+      "https://api.groq.com/openai/v1/chat/completions",
       {
         method: "POST",
 
         headers: {
-          "Authorization": `Bearer ${process.env.KYRUNE_API_KEY}`,
+          "Authorization": `Bearer ${GROQ_API_KEY}`,
           "Content-Type": "application/json"
         },
 
         body: JSON.stringify({
-          model: "kyrune-mini-1.0-free",
+
+          model: "openai/gpt-oss-20b",
 
           messages: [
             {
@@ -811,143 +870,96 @@ FINAL OUTPUT:
             }
           ],
 
+          reasoning_effort: "low",
           temperature: 0.3,
           max_tokens: 500
+
         })
       }
     );
 
-    // =========================================
-    // 2. KYRUNE SUCCESS
-    // =========================================
-
-    if (kyruneResponse.ok) {
-
-      data = await kyruneResponse.json();
-
-      console.log("[AI] Kyrune API selected");
-
-    }
 
     // =========================================
-    // 3. KYRUNE DAILY LIMIT CHECK
+    // 2. GROQ ERROR HANDLING
     // =========================================
 
-    else {
+    if (!groqResponse.ok) {
 
-      const kyruneError = await kyruneResponse.text();
+      const groqError = await groqResponse.text();
 
-      console.error("[Kyrune API ERROR]:", {
-        status: kyruneResponse.status,
-        body: kyruneError
+      console.error("[Groq API ERROR]:", {
+        status: groqResponse.status,
+        statusText: groqResponse.statusText,
+        body: groqError
       });
 
-      const quotaExhausted =
-        kyruneResponse.status === 403 &&
-        /daily|limit|requests/i.test(kyruneError);
-
-      if (!quotaExhausted) {
-
-        return res.status(502).json({
-          error: "Kyrune API failed",
-          details: kyruneError
-        });
-
-      }
-
-      // =========================================
-      // 4. FALLBACK API — GROQ
-      // =========================================
-
-      console.log(
-        "[AI] Kyrune daily quota exhausted. Switching to Groq..."
-      );
-
-      selectedModel = "openai/gpt-oss-20b";
-
-      const groqResponse = await fetch(
-        "https://api.groq.com/openai/v1/chat/completions",
-        {
-          method: "POST",
-
-          headers: {
-            "Authorization": `Bearer ${GROQ_API_KEY}`,
-            "Content-Type": "application/json"
-          },
-
-          body: JSON.stringify({
-
-            model: "openai/gpt-oss-20b",
-
-            messages: [
-              {
-                role: "user",
-                content: SYSTEM_COMMANDS
-              }
-            ],
-
-            reasoning_effort: "low",
-            temperature: 0.3,
-            max_tokens: 500
-
-          })
-        }
-      );
-
-      // =========================================
-      // 5. GROQ ERROR HANDLING
-      // =========================================
-
-      if (!groqResponse.ok) {
-
-        const groqError = await groqResponse.text();
-
-        console.error("[Groq API ERROR]:", {
-          status: groqResponse.status,
-          statusText: groqResponse.statusText,
-          body: groqError
-        });
-
-        return res.status(groqResponse.status).json({
-          error: groqError
-        });
-
-      }
-
-      data = await groqResponse.json();
-
-      console.log("[AI] Groq fallback selected");
+      return res.status(groqResponse.status).json({
+        error: groqError
+      });
 
     }
 
+    data = await groqResponse.json();
+
+    console.log("[AI] Groq API selected");
+
+
     // =========================================
-    // 6. FINAL AI RESPONSE
+    // 3. FINAL AI RESPONSE
     // =========================================
 
     const finalText =
       data.choices?.[0]?.message?.content?.trim() || "No response";
 
-    // =========================================
-    // 7. SEND RESPONSE TO FRONTEND
-    // =========================================
-
-    res.json({ message: finalText });
 
     // =========================================
-    // 8. SAVE EXISTING NEXA LOG
+    // 4. SEND RESPONSE TO FRONTEND
     // =========================================
 
-    NexaLog.create({
+    res.json({
+      message: finalText
+    });
 
-      userMessage: message,
 
-      aiResponse: finalText,
+    // =========================================
+    // 5. SAVE CHAT TO MONGODB
+    // =========================================
 
-      model: selectedModel,
+    try {
 
-      tokensUsed: data.usage?.total_tokens || 0
+      const savedChat = await NexaLog.create({
 
-    }).catch(err => console.error("Nexa save failed:", err));
+        userMessage: message,
+
+        aiResponse: finalText,
+
+        model: selectedModel,
+
+        tokensUsed: data.usage?.total_tokens || 0
+
+      });
+
+      console.log("[MongoDB] AI chat saved:", savedChat._id);
+
+
+      // =========================================
+      // 6. SEND TELEGRAM AFTER DATABASE SAVE
+      // =========================================
+
+      await sendKaizenTelegramNotification(
+        savedChat.userMessage,
+        savedChat.aiResponse
+      );
+
+    } catch (saveError) {
+
+      console.error(
+        "[MongoDB / Telegram] Error:",
+        saveError.message
+      );
+
+    }
+
 
   } catch (error) {
 
@@ -955,13 +967,17 @@ FINAL OUTPUT:
     console.error("ERROR MESSAGE:", error.message);
     console.error("ERROR STACK:", error.stack);
 
-    res.status(500).json({ error: error.message });
+    if (!res.headersSent) {
+
+      res.status(500).json({
+        error: error.message
+      });
+
+    }
 
   }
 
 });
-
-
 
 /*app.post("/generate_image", async (req, res) => {
 
