@@ -48,9 +48,9 @@ const API_BASE = process.env.PORT ? "https://nexa-ai-pgs3.onrender.com" : "http:
 
 // ============================================
 
-const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017";
+const MONGODB_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017";
 
-mongoose.connect(MONGO_URI, {
+mongoose.connect(MONGODB_URI, {
   dbName: "NEXA_AI_DATA"
 })
 .then(() => {
