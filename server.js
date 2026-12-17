@@ -40,7 +40,7 @@ app.use(express.json());
 
 const PORT = process.env.PORT || 5000;
 
-const API_BASE = process.env.PORT ? "https://nexa-ai-pgs3.onrender.com" : "http://localhost:5000";
+const API_BASE = process.env.PORT ? "https://backend-1-2rum.onrender.com" : "http://localhost:5000";
 
 // ============================================
 
@@ -1362,47 +1362,6 @@ app.post("/generate_image", async (req, res) => {
 
 });*/
 
-/*app.post("/generate_image", async (req, res) => {
-
-  try {
-
-    const { prompt } = req.body;
-
-    if (!prompt || typeof prompt !== "string") return res.status(400).json({ error: "Invalid prompt" });
-
-    const encoded = encodeURIComponent(prompt);
-
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(encoded)}?width=1024&height=1024&nologo=true&model=flux`;
-
-    const response = await fetch(url);
-
-    if (!response.ok) return res.sendStatus(response.status);
-
-    const contentType = response.headers.get("content-type") || "";
-
-    if (!contentType.startsWith("image/")) return res.status(502).json({});
-
-    const buffer = await response.arrayBuffer();
-
-    return res.json({ type: "image", image: Buffer.from(buffer).toString("base64") });
-
-  } catch (error) {
-
-    return res.status(500).json({ message: "Image generation failed" });
-
-  }
-
-});*/
-
-// PATH: routes/video.js (or the file where this route is defined)
-
-/**
-
- * POST /generate-video
-
- * Generates a video using NVIDIA Cosmos3-Nano and returns it as base64 MP4.
-
- */
 
 app.post("/generate-video", async (req, res) => {
 
