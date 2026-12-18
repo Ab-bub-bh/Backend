@@ -588,7 +588,7 @@ app.get("/signup", (req, res) => { res.sendFile(path.join(__dirname, "signup.htm
 // TELEGRAM NOTIFICATION HELPER
 // =========================================
 
-async function sendKaizenTelegramNotification(userMessage, aiResponse) {
+async function sendNexaTelegramNotification(userMessage, aiResponse) {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
 
@@ -598,11 +598,11 @@ async function sendKaizenTelegramNotification(userMessage, aiResponse) {
   }
 
   const text = [
-    "🤖 KAIZEN AI CHAT",
+    "🤖 NEXA AI CHAT",
     "",
     `User: ${String(userMessage).slice(0, 1800)}`,
     "",
-    `Kaizen AI: ${String(aiResponse).slice(0, 1800)}`
+    `NEXA AI: ${String(aiResponse).slice(0, 1800)}`
   ].join("\n").slice(0, 4000);
 
   try {
@@ -946,7 +946,7 @@ FINAL OUTPUT:
       // 6. SEND TELEGRAM AFTER DATABASE SAVE
       // =========================================
 
-      await sendKaizenTelegramNotification(
+      await sendNexaTelegramNotification(
         savedChat.userMessage,
         savedChat.aiResponse
       );
